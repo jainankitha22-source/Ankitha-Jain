@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FitDiet">
+<meta name="theme-color" content="#1a1a2e">
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+</script>
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>FitDiet — HP Veg Plan</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #16213e;
+    --card: #1e2240;
+    --accent: #4fc3f7;
+    --accent2: #81c784;
+    --accent3: #ffb74d;
+    --text: #f0f0f0;
+    --text2: #a0a8c0;
+    --text3: #6070a0;
+    --border: rgba(255,255,255,0.08);
+    --safe-top: env(safe-area-inset-top);
+    --safe-bottom: env(safe-area-inset-bottom);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, 'SF Pro Display', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    overflow-x: hidden;
+  }
+
+  html { height: -webkit-fill-available; }
+
+  /* LAYOUT */
+  .app {
+    display: flex; flex-direction: column;
+    height: 100vh; height: -webkit-fill-available;
+    max-width: 430px; margin: 0 auto;
+  }
+
+  .scroll-area {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: calc(80px + var(--safe-bottom));
+  }
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(160deg, #1a1a2e 0%, #0f3460 100%);
+    padding: calc(var(--safe-top) + 20px) 20px 24px;
+    position: relative; overflow: hidden;
+  }
+  .hero::after {
+    content: ''; position: absolute;
+    top: -60px; right: -40px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: rgba(79,195,247,0.07);
+  }
+
+  .hero-date { font-size: 13px; color: var(--text2); letter-spacing: 0.5px; margin-bottom: 4px; }
+  .hero-title { font-size: 24px; font-weight: 700; margin-bottom: 20px; }
+  .hero-title span { color: var(--accent); }
+
+  /* WATER TRACKER */
+  .water-box {
+    background: rgba(255,255,255,0.07);
+    border-radius: 16px; padding: 14px 16px;
+    margin-bottom: 10px;
+  }
+  .water-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .water-label { font-size: 13px; color: var(--text2); }
+  .water-count { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .drops { display: flex; gap: 5px; flex-wrap: wrap; }
+  .drop {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1.5px solid rgba(79,195,247,0.3);
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+  .drop.filled { background: var(--accent); border-color: var(--accent); }
+  .drop:active { transform: scale(0.85); }
+
+  /* QUICK CHECKS */
+  .quick-checks {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .check-btn {
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer; transition: all 0.2s;
+    -webkit-appearance: none;
+    color: var(--text);
+  }
+  .check-btn.done { border-color: var(--accent2); background: rgba(129,199,132,0.12); }
+  .check-btn .cb-icon { font-size: 18px; }
+  .check-btn .cb-text { font-size: 11px; line-height: 1.3; color: var(--text2); flex: 1; }
+  .check-btn.done .cb-text { color: var(--accent2); }
+  .check-btn .cb-check { font-size: 14px; color: var(--text3); }
+  .check-btn.done .cb-check { color: var(--accent2); }
+
+  /* SECTION */
+  .section { padding: 0 16px; margin-bottom: 24px; }
+  .section-head {
+    font-size: 11px; font-weight: 600; color: var(--text3);
+    letter-spacing: 1px; text-transform: uppercase;
+    margin-bottom: 12px; margin-top: 20px; padding: 0 16px;
+  }
+
+  /* DAY SELECTOR */
+  .day-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none; }
+  .day-scroll::-webkit-scrollbar { display: none; }
+  .day-pill {
+    min-width: 56px; padding: 10px 8px; border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    cursor: pointer; text-align: center; transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .day-pill.active { background: var(--accent); border-color: var(--accent); }
+  .day-num { font-size: 18px; font-weight: 700; color: var(--text); }
+  .day-name { font-size: 10px; color: var(--text2); margin-top: 1px; }
+  .day-pill.active .day-num, .day-pill.active .day-name { color: #0f0f1a; }
+
+  /* MEAL CARDS */
+  .meal-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px; padding: 16px;
+    margin-bottom: 12px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .meal-card:active { transform: scale(0.98); }
+  .meal-card.upcoming { border-color: rgba(255,183,77,0.4); }
+  .meal-card.done-card { opacity: 0.6; }
+
+  .meal-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .meal-icon-bg {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .bg-b { background: rgba(255,183,77,0.15); }
+  .bg-l { background: rgba(129,199,132,0.15); }
+  .bg-s { background: rgba(240,98,146,0.15); }
+  .bg-d { background: rgba(79,195,247,0.15); }
+
+  .meal-info { flex: 1; }
+  .meal-name-text { font-size: 15px; font-weight: 600; }
+  .meal-time-text { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  .meal-badge {
+    font-size: 10px; padding: 4px 10px; border-radius: 20px; font-weight: 600;
+  }
+  .badge-done { background: rgba(129,199,132,0.2); color: var(--accent2); }
+  .badge-soon { background: rgba(255,183,77,0.2); color: var(--accent3); }
+  .badge-later { background: rgba(255,255,255,0.06); color: var(--text3); }
+
+  .food-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 11px; padding: 5px 11px; border-radius: 20px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+  .chip.main { background: rgba(79,195,247,0.12); color: var(--accent); border-color: rgba(79,195,247,0.2); }
+
+  .prep-tip {
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--text3);
+    line-height: 1.5;
+  }
+  .prep-tip strong { color: var(--accent3); font-weight: 500; }
+
+  .protein-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .protein-label-sm { font-size: 11px; color: var(--text3); white-space: nowrap; }
+  .pbar { flex: 1; height: 4px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  .pfill { height: 100%; border-radius: 4px; background: var(--accent2); transition: width 0.6s ease; }
+  .protein-val { font-size: 11px; color: var(--accent2); font-weight: 600; white-space: nowrap; }
+
+  .remind-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; color: #7986cb;
+    background: rgba(121,134,203,0.12);
+    border-radius: 20px; padding: 4px 10px;
+    margin-top: 8px;
+  }
+
+  /* DETOX CARD */
+  .detox-card {
+    background: linear-gradient(135deg, rgba(79,195,247,0.08) 0%, rgba(129,199,132,0.08) 100%);
+    border: 1px solid rgba(79,195,247,0.2);
+    border-radius: 18px; padding: 16px;
+    margin-bottom: 12px;
+  }
+  .detox-head { font-size: 14px; font-weight: 600; color: var(--accent); margin-bottom: 12px; }
+  .ritual-row {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .ritual-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .ritual-check {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 1.5px solid rgba(79,195,247,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; cursor: pointer; flex-shrink: 0; margin-top: 1px;
+    transition: all 0.2s; color: transparent;
+  }
+  .ritual-check.done { background: var(--accent2); border-color: var(--accent2); color: #0f0f1a; }
+  .ritual-text { flex: 1; }
+  .ritual-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .ritual-sub { font-size: 11px; color: var(--text3); margin-top: 2px; line-height: 1.4; }
+
+  /* BOTTOM NAV */
+  .nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px;
+    background: rgba(15,15,26,0.92);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    padding: 10px 0 calc(10px + var(--safe-bottom));
+    display: flex; z-index: 100;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    cursor: pointer; padding: 4px 0;
+  }
+  .nav-icon { font-size: 22px; }
+  .nav-label { font-size: 10px; color: var(--text3); }
+  .nav-item.active .nav-label { color: var(--accent); }
+
+  /* NOTIFICATION BANNER */
+  .notif-banner {
+    position: fixed; top: calc(var(--safe-top) + 10px); left: 50%;
+    transform: translateX(-50%) translateY(-120px);
+    width: calc(100% - 32px); max-width: 380px;
+    background: var(--surface);
+    border: 1px solid rgba(79,195,247,0.3);
+    border-radius: 16px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    z-index: 999; transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .notif-banner.show { transform: translateX(-50%) translateY(0); }
+  .notif-icon { font-size: 28px; }
+  .notif-text .notif-title { font-size: 14px; font-weight: 600; }
+  .notif-text .notif-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .notif-close { margin-left: auto; color: var(--text3); cursor: pointer; font-size: 18px; padding: 4px; }
+
+  /* INSTALL PROMPT */
+  .install-prompt {
+    background: linear-gradient(135deg, rgba(79,195,247,0.1), rgba(129,199,132,0.1));
+    border: 1px solid rgba(79,195,247,0.25);
+    border-radius: 16px; padding: 16px;
+    margin: 0 16px 16px; text-align: center;
+    display: none;
+  }
+  .install-prompt.visible { display: block; }
+  .install-prompt h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .install-prompt p { font-size: 12px; color: var(--text2); margin-bottom: 14px; line-height: 1.5; }
+  .install-steps { text-align: left; margin-bottom: 14px; }
+  .install-step { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; color: var(--text2); }
+  .step-num { width: 22px; height: 22px; border-radius: 50%; background: rgba(79,195,247,0.2); color: var(--accent); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .install-btn {
+    background: var(--accent); color: #0f0f1a; border: none;
+    border-radius: 12px; padding: 12px 24px;
+    font-size: 14px; font-weight: 700; cursor: pointer; width: 100%;
+    -webkit-appearance: none;
+  }
+
+  /* WEEK BADGE */
+  .week-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(255,183,77,0.15); color: var(--accent3);
+    border: 1px solid rgba(255,183,77,0.3);
+    border-radius: 20px; padding: 3px 10px;
+    font-size: 11px; font-weight: 600; margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="notif-banner" id="notifBanner">
+  <div class="notif-icon" id="notifIcon">🌅</div>
+  <div class="notif-text">
+    <div class="notif-title" id="notifTitle">Breakfast Time!</div>
+    <div class="notif-sub" id="notifSub">Your meal is ready to be logged</div>
+  </div>
+  <div class="notif-close" onclick="closeNotif()">✕</div>
+</div>
+
+<div class="app">
+  <div class="scroll-area">
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-date" id="heroDate"></div>
+      <div class="hero-title">HP Veg Plan <span>Week 1</span></div>
+
+      <!-- WATER -->
+      <div class="water-box">
+        <div class="water-header">
+          <span class="water-label">💧 3L Water Goal</span>
+          <span class="water-count" id="waterLabel">0 / 3000ml</span>
+        </div>
+        <div class="drops" id="waterDrops"></div>
+      </div>
+
+      <!-- QUICK CHECKS -->
+      <div class="quick-checks">
+        <button class="check-btn" id="cb1" onclick="toggleCheck(1)">
+          <span class="cb-icon">🌿</span>
+          <span class="cb-text">Morning Detox Drink</span>
+          <span class="cb-check" id="cbc1">○</span>
+        </button>
+        <button class="check-btn" id="cb2" onclick="toggleCheck(2)">
+          <span class="cb-icon">💊</span>
+          <span class="cb-text">Supplements</span>
+          <span class="cb-check" id="cbc2">○</span>
+        </button>
+        <button class="check-btn" id="cb3" onclick="toggleCheck(3)">
+          <span class="cb-icon">🫖</span>
+          <span class="cb-text">Detox Water Prepped</span>
+          <span class="cb-check" id="cbc3">○</span>
+        </button>
+        <button class="check-btn" id="cb4" onclick="toggleCheck(4)">
+          <span class="cb-icon">🧘</span>
+          <span class="cb-text">Morning Ritual Done</span>
+          <span class="cb-check" id="cbc4">○</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- INSTALL PROMPT -->
+    <div class="install-prompt" id="installPrompt">
+      <h3>📲 Add to Home Screen</h3>
+      <p>Install this app on your iPhone for real notifications and offline access.</p>
+      <div class="install-steps">
+        <div class="install-step"><span class="step-num">1</span> Tap the Share button at the bottom of Safari</div>
+        <div class="install-step"><span class="step-num">2</span> Scroll down and tap "Add to Home Screen"</div>
+        <div class="install-step"><span class="step-num">3</span> Tap "Add" — done! Open from your home screen</div>
+      </div>
+      <button class="install-btn" onclick="dismissInstall()">Got it!</button>
+    </div>
+
+    <!-- DAY SELECTOR -->
+    <div class="section-head">this week</div>
+    <div class="day-scroll" id="dayScroll"></div>
+
+    <!-- MEALS -->
+    <div class="section-head">today's meals</div>
+    <div class="section" id="mealSection"></div>
+
+    <!-- POST-MEAL RITUALS -->
+    <div class="section-head">daily rituals</div>
+    <div class="section">
+      <div class="detox-card">
+        <div class="detox-head">⚗️ Drink Schedule</div>
+        <div class="ritual-row">
+          <div class="ritual-check done" id="r1" onclick="toggleRitual(1)">✓</div>
+          <div class="ritual-text">
+            <div class="ritual-title">Morning Drink</div>
+            <div class="ritual-sub">5 soaked raisins + ¼ tsp moringa — empty stomach on wake</div>
+          </div>
+        </div>
+        <div class="ritual-row">
+          <div class="ritual-check" id="r2" onclick="toggleRitual(2)"></div>
+          <div class="ritual-text">
+            <div class="ritual-title">Post-Lunch Drink</div>
+            <div class="ritual-sub">1 cup hot water — 30 minutes after lunch</div>
+          </div>
+        </div>
+        <div class="ritual-row">
+          <div class="ritual-check" id="r3" onclick="toggleRitual(3)"></div>
+          <div class="ritual-text">
+            <div class="ritual-title">Post-Dinner Drink</div>
+            <div class="ritual-sub">Dry roast & grind 1 tsp flaxseeds + 1 cup hot water</div>
+          </div>
+        </div>
+        <div class="ritual-row">
+          <div class="ritual-check" id="r4" onclick="toggleRitual(4)"></div>
+          <div class="ritual-text">
+            <div class="ritual-title">Detox Water (All Day)</div>
+            <div class="ritual-sub">2L water + 2 bay leaves, boiled — sip throughout day</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-item active">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">Today</span>
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">📅</span>
+      <span class="nav-label">Week</span>
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">🍽️</span>
+      <span class="nav-label">Recipes</span>
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">Progress</span>
+    </div>
+  </nav>
+</div>
+
+<script>
+const MEALS = {
+  Mon: {
+    breakfast: { time:'8:00 AM', items:['Paneer scramble (80g)','Protein bread'], protein:20, tip:'Scramble paneer with veggies & spices, toast protein bread' },
+    lunch:     { time:'12:00 PM', items:['Lentil dal (60g)','Rice (100g)','Green veggies','Full salad'], protein:25, tip:'Cook dal with cumin tadka, steam rice, chop fresh salad' },
+    snack:     { time:'4:00 PM', items:['Makhana (¼ bowl)','Tea'], protein:3, tip:'Dry roast makhana with a pinch of salt and pepper' },
+    dinner:    { time:'7:30 PM', items:['Grilled paneer','Rice (½ bowl)'], protein:30, tip:'Marinate paneer in spices, grill on tawa 4 min each side' }
+  },
+  Tue: {
+    breakfast: { time:'8:00 AM', items:['Poha (60g)','Veggies','Sprouts','1 fruit'], protein:15, tip:'Soak poha 5 min, temper mustard seeds, add veggies & sprouts' },
+    lunch:     { time:'12:00 PM', items:['Chickpea salad','Protein roti','Full salad'], protein:40, tip:'Boil chickpeas ahead, mix with lemon & spices, serve with roti' },
+    snack:     { time:'4:00 PM', items:['Apple slices','Almond butter (1 tbsp)','Roasted makhana'], protein:8, tip:'Slice apple fresh, measure out 1 tbsp almond butter' },
+    dinner:    { time:'7:30 PM', items:['Veg stir fry','Tofu (100g)'], protein:30, tip:'High heat stir fry with garlic, soy & sesame — 5–7 min' }
+  },
+  Wed: {
+    breakfast: { time:'8:00 AM', items:['Oatmeal','Protein powder','Banana'], protein:20, tip:'Cook oats 3 min, add protein powder scoop, slice banana on top' },
+    lunch:     { time:'12:00 PM', items:['Dal (60g)','Rice (100g)','Salad'], protein:22, tip:'Pressure cook dal, steam rice, fresh salad on side' },
+    snack:     { time:'4:00 PM', items:['1 apple or guava'], protein:2, tip:'Keep fruit at room temp for best taste and digestion' },
+    dinner:    { time:'7:30 PM', items:['Quinoa pulao (100g)','Paneer','Lettuce'], protein:28, tip:'Cook quinoa 15 min, mix with sautéed paneer & veggies' }
+  },
+  Thu: {
+    breakfast: { time:'8:00 AM', items:['Paneer toast','Protein bread'], protein:25, tip:'Toast bread, top with spiced paneer mixture' },
+    lunch:     { time:'12:00 PM', items:['Lentil & veg curry','Brown rice'], protein:25, tip:'Slow cook lentils with veg curry, pair with brown rice' },
+    snack:     { time:'4:00 PM', items:['Makhana','Tea'], protein:3, tip:'Dry roast makhana with black pepper' },
+    dinner:    { time:'7:30 PM', items:['Besan chilla','Chutney'], protein:18, tip:'Mix besan batter, cook on non-stick 2 min per side' }
+  },
+  Fri: {
+    breakfast: { time:'8:00 AM', items:['Peanut butter (2 tbsp)','Bread','1 apple'], protein:14, tip:'DETOX DAY — keep it simple and light' },
+    lunch:     { time:'12:00 PM', items:['Paneer sabji (100g)','Cucumber','Rice (100g)'], protein:22, tip:'Light sabji, no heavy spices — detox day focus' },
+    snack:     { time:'4:00 PM', items:['Makhana','Tea'], protein:3, tip:'Keep snack minimal on detox day' },
+    dinner:    { time:'7:30 PM', items:['1 apple','Coffee','Khichdi (1 bowl)'], protein:15, tip:'Simple khichdi — rice + lentil, easy on digestion' }
+  },
+  Sat: {
+    breakfast: { time:'8:00 AM', items:['Overnight oats','Protein powder','Chopped nuts'], protein:20, tip:'Prep night before: oats + milk + protein, top nuts in morning' },
+    lunch:     { time:'12:00 PM', items:['Black channa salad','High protein roti','Full salad'], protein:20, tip:'Boil channa ahead, mix with onion, tomato, lemon, coriander' },
+    snack:     { time:'4:00 PM', items:['Protein shake (15g)'], protein:15, tip:'Mix with water or low-fat milk for best absorption' },
+    dinner:    { time:'7:30 PM', items:['Grilled soya (40g)','Broccoli'], protein:30, tip:'Marinate soya chunks, grill 3–4 min, steam broccoli alongside' }
+  },
+  Sun: {
+    breakfast: { time:'8:00 AM', items:['Paneer scramble','Whole wheat toast','Cucumber'], protein:35, tip:'Sunday special — take time to enjoy the scramble fresh' },
+    lunch:     { time:'12:00 PM', items:['Lentil dal (1 bowl)','Rice (100g)','Full salad'], protein:22, tip:'Classic Sunday lunch — slow cook dal with light ghee tadka' },
+    snack:     { time:'4:00 PM', items:['Makhana','Tea'], protein:3, tip:'Relax and enjoy your Sunday makhana tea time' },
+    dinner:    { time:'7:30 PM', items:['Paneer soup','Paneer (40g)'], protein:40, tip:'Blend veg soup base, add diced paneer, simmer 5 min' }
+  }
+};
+
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DATES = [31,1,2,3,4,5,6];
+const MEAL_CFG = [
+  { key:'breakfast', label:'Breakfast', icon:'🌅', bg:'bg-b' },
+  { key:'lunch',     label:'Lunch',     icon:'🥗', bg:'bg-l' },
+  { key:'snack',     label:'Mid Meal Snack', icon:'🍎', bg:'bg-s' },
+  { key:'dinner',    label:'Dinner',    icon:'🌙', bg:'bg-d' },
+];
+
+let waterCount = 0;
+let checks = { 1:false, 2:false, 3:false, 4:false };
+let rituals = { 1:true, 2:false, 3:false, 4:false };
+let activeDay = 'Sat';
+let notifTimer = null;
+
+function getToday() {
+  const now = new Date();
+  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  return dayNames[now.getDay()];
+}
+
+function getStatus(mealKey) {
+  const now = new Date();
+  const nowMins = now.getHours()*60 + now.getMinutes();
+  const times = { breakfast:[8,0], lunch:[12,0], snack:[16,0], dinner:[19,30] };
+  const t = times[mealKey];
+  if (!t) return 'later';
+  const mealMins = t[0]*60 + t[1];
+  if (nowMins > mealMins + 90) return 'done';
+  if (Math.abs(nowMins - mealMins) <= 75) return 'upcoming';
+  return 'later';
+}
+
+function buildHeroDate() {
+  const now = new Date();
+  const opts = { weekday:'long', month:'long', day:'numeric' };
+  document.getElementById('heroDate').textContent = now.toLocaleDateString('en-US', opts);
+}
+
+function buildWater() {
+  const wrap = document.getElementById('waterDrops');
+  wrap.innerHTML = '';
+  const total = 12;
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.className = 'drop' + (i < waterCount ? ' filled' : '');
+    d.onclick = () => { waterCount = (waterCount === i+1) ? i : i+1; saveState(); buildWater(); };
+    wrap.appendChild(d);
+  }
+  const ml = waterCount * 250;
+  document.getElementById('waterLabel').textContent = ml + ' / 3000ml';
+}
+
+function buildDays() {
+  const wrap = document.getElementById('dayScroll');
+  wrap.innerHTML = '';
+  DAYS.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'day-pill' + (d === activeDay ? ' active' : '');
+    el.innerHTML = `<div class="day-num">${DATES[i]}</div><div class="day-name">${d}</div>`;
+    el.onclick = () => { activeDay = d; buildDays(); buildMeals(); saveState(); };
+    wrap.appendChild(el);
+  });
+}
+
+function buildMeals() {
+  const section = document.getElementById('mealSection');
+  section.innerHTML = '';
+  const dayMeals = MEALS[activeDay];
+
+  MEAL_CFG.forEach(cfg => {
+    const m = dayMeals[cfg.key];
+    if (!m) return;
+    const status = getStatus(cfg.key);
+    const badgeClass = status === 'done' ? 'badge-done' : status === 'upcoming' ? 'badge-soon' : 'badge-later';
+    const badgeText = status === 'done' ? '✓ Done' : status === 'upcoming' ? '● Now' : 'Later';
+    const cardClass = status === 'done' ? 'done-card' : status === 'upcoming' ? 'upcoming' : '';
+    const pct = Math.min(100, Math.round(m.protein / 40 * 100));
+
+    const card = document.createElement('div');
+    card.className = `meal-card ${cardClass}`;
+    card.innerHTML = `
+      <div class="meal-top">
+        <div class="meal-icon-bg ${cfg.bg}">${cfg.icon}</div>
+        <div class="meal-info">
+          <div class="meal-name-text">${cfg.label}</div>
+          <div class="meal-time-text">${m.time} · ${m.protein}g protein</div>
+        </div>
+        <span class="meal-badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="food-chips">
+        ${m.items.map((item, i) => `<span class="chip${i===0?' main':''}">${item}</span>`).join('')}
+      </div>
+      <div class="prep-tip"><strong>Prep tip:</strong> ${m.tip}</div>
+      <div class="protein-row">
+        <span class="protein-label-sm">Protein</span>
+        <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
+        <span class="protein-val">${m.protein}g</span>
+      </div>
+      <div class="remind-tag">🔔 Reminder · ${m.time}</div>
+    `;
+    section.appendChild(card);
+  });
+}
+
+function toggleCheck(n) {
+  checks[n] = !checks[n];
+  const btn = document.getElementById(`cb${n}`);
+  const icon = document.getElementById(`cbc${n}`);
+  if (checks[n]) { btn.classList.add('done'); icon.textContent = '✓'; }
+  else { btn.classList.remove('done'); icon.textContent = '○'; }
+  saveState();
+}
+
+function toggleRitual(n) {
+  rituals[n] = !rituals[n];
+  const el = document.getElementById(`r${n}`);
+  if (rituals[n]) { el.classList.add('done'); el.textContent = '✓'; }
+  else { el.classList.remove('done'); el.textContent = ''; }
+  saveState();
+}
+
+function showNotif(icon, title, sub) {
+  document.getElementById('notifIcon').textContent = icon;
+  document.getElementById('notifTitle').textContent = title;
+  document.getElementById('notifSub').textContent = sub;
+  const b = document.getElementById('notifBanner');
+  b.classList.add('show');
+  if (notifTimer) clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => b.classList.remove('show'), 5000);
+}
+
+function closeNotif() {
+  document.getElementById('notifBanner').classList.remove('show');
+}
+
+function checkMealReminders() {
+  const now = new Date();
+  const h = now.getHours(), m = now.getMinutes();
+  if (h === 8 && m === 0) showNotif('🌅','Breakfast Time!','Time for your morning meal — 8:00 AM');
+  if (h === 12 && m === 0) showNotif('🥗','Lunch Time!','Your midday meal awaits — 12:00 PM');
+  if (h === 19 && m === 30) showNotif('🌙','Dinner Time!','Evening meal ready — 7:30 PM');
+  if (h === 6 && m === 30) showNotif('🌿','Morning Ritual!','Time for your detox drink & supplements');
+  if (h === 7 && m === 45) showNotif('💧','Start Your Water!','Prep your 3L detox water for the day');
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('fitdiet_water', waterCount);
+    localStorage.setItem('fitdiet_checks', JSON.stringify(checks));
+    localStorage.setItem('fitdiet_rituals', JSON.stringify(rituals));
+    localStorage.setItem('fitdiet_day', activeDay);
+    localStorage.setItem('fitdiet_date', new Date().toDateString());
+  } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const savedDate = localStorage.getItem('fitdiet_date');
+    const today = new Date().toDateString();
+    if (savedDate !== today) {
+      waterCount = 0; checks = {1:false,2:false,3:false,4:false};
+      rituals = {1:false,2:false,3:false,4:false};
+    } else {
+      waterCount = parseInt(localStorage.getItem('fitdiet_water') || '0');
+      checks = JSON.parse(localStorage.getItem('fitdiet_checks') || '{"1":false,"2":false,"3":false,"4":false}');
+      rituals = JSON.parse(localStorage.getItem('fitdiet_rituals') || '{"1":false,"2":false,"3":false,"4":false}');
+    }
+    activeDay = localStorage.getItem('fitdiet_day') || getToday() || 'Sat';
+  } catch(e) {}
+}
+
+function applyLoaded() {
+  [1,2,3,4].forEach(n => {
+    if (checks[n]) {
+      document.getElementById(`cb${n}`).classList.add('done');
+      document.getElementById(`cbc${n}`).textContent = '✓';
+    }
+    if (rituals[n]) {
+      const el = document.getElementById(`r${n}`);
+      if (el) { el.classList.add('done'); el.textContent = '✓'; }
+    }
+  });
+}
+
+function dismissInstall() {
+  document.getElementById('installPrompt').classList.remove('visible');
+  try { localStorage.setItem('fitdiet_install_dismissed', '1'); } catch(e) {}
+}
+
+function checkInstallPrompt() {
+  const isStandalone = window.navigator.standalone === true;
+  const dismissed = localStorage.getItem('fitdiet_install_dismissed');
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIOS && !isStandalone && !dismissed) {
+    document.getElementById('installPrompt').classList.add('visible');
+  }
+}
+
+// INIT
+loadState();
+buildHeroDate();
+buildWater();
+buildDays();
+buildMeals();
+applyLoaded();
+checkInstallPrompt();
+
+setInterval(checkMealReminders, 60000);
+checkMealReminders();
+
+// Demo notification after 3s
+setTimeout(() => {
+  const h = new Date().getHours();
+  if (h >= 7 && h < 9) showNotif('🌿','Morning Routine!','Detox drink + supplements before breakfast');
+  else if (h >= 11 && h < 13) showNotif('🥗','Lunch Prep!','Start preparing your midday meal now');
+  else if (h >= 19 && h < 20) showNotif('🌙','Dinner Time!','Time for your evening HP Veg meal');
+  else showNotif('💧','Stay Hydrated!','Remember to sip your 3L detox water today');
+}, 3000);
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
